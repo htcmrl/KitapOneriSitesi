@@ -1,0 +1,137 @@
+@model PagedResult<BookDto>
+@{
+    ViewData["Title"] = "Kitap Öneri";
+    var q = ViewBag.Query as string ?? "";
+    string[] selected = ViewBag.SelectedGenres as string[] ?? Array.Empty<string>();
+    var genres = new[] { "Anı", "Bilim", "Biyografi", "Deneme", "Eğitim", "Felsefe", "Tarih", "Gezi", "Hikaye", "İş",
+"Ekonomi", "Hukuk", "Mektup", "Mizah", "Polisiye", "Psikoloji", "Roman", "Sağlık", "Teknoloji", "Müzik", "Şiir" };
+}
+
+<h2>@ViewData["Title"]</h2>
+
+@{
+    // Controller'dan gelen seçili dili alıyor
+    var selectedLang = ViewBag.SelectedLanguage as string;
+}
+<form method="get" asp-controller="Books" asp-action="Index" class="mb-4">
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-10 col-lg-8">
+            <div class="input-group mb-3">
+                <input type="text" name="q" value="@q" class="form-control"
+                    placeholder="Başlık, yazar, anahtar kelime" />
+                <select name="lang" class="form-select" style="max-width: 120px;">
+                    <option value="tr" selected="@(selectedLang == "tr" || string.IsNullOrEmpty(selectedLang))">Türkçe
+                    </option>
+                    <option value="en" selected="@(selectedLang == "en")">İngilizce</option>
+                </select>
+                <button class="btn btn-primary" type="submit">Ara</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="border rounded p-3 filter-box">
+        <h6>Türlere Göre Filtrele</h6>
+        <div class="row">
+            @foreach (var g in genres)
+            {
+                var isChecked = selected.Contains(g);
+                <div class="col-sm-4 col-md-3 col-lg-2">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="genres" value="@g" id="genre-@g" @(isChecked ?
+                                                                                                                                       "checked" : null)>
+                        <label class="form-check-label" for="genre-@g">
+                            @g
+                        </label>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</form>
+
+@if (Model.Items.Count == 0)
+{
+    <p>Arama yapın veya tür seçin.</p>
+}
+else
+{
+    // Arama sonuçları hakkında bilgi verir
+    <p>@Model.Total sonuçtan @Model.Items.Count adet gösteriliyor.</p>
+
+    // Kitap kartlarını responsive bir grid yapısında gösterir
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+        @foreach (var b in Model.Items)
+        {
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    <a asp-controller="Books" asp-action="Detail" asp-route-id="@b.ExternalId"
+                        class="text-decoration-none text-dark">
+                        @if (!string.IsNullOrWhiteSpace(b.ThumbnailUrl))
+                        {
+                            <img src="@b.ThumbnailUrl" class="card-img-top" alt="@b.Title"
+                                style="height: 200px; object-fit: contain; padding: 10px;">
+                        }
+                        else
+                        {
+                            <div class="d-flex align-items-center justify-content-center card-img-top text-muted"
+                                style="height: 200px; background-color: #f8f9fa;">
+                                <span>Kapak yok</span>
+                            </div>
+                        }
+                        <div class="card-body">
+                            <h5 class="card-title" style="font-size: 1rem;">@b.Title</h5>
+                            <p class="card-text small text-muted">@(b.Author ?? "Bilinmeyen Yazar")</p>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        }
+    </div>
+
+    // sayfalama
+    @if (Model.Total > Model.PageSize)
+    {
+        //Sayfalama Mantığı (Maksimum 3 Sayfa Gösterecek Şekilde)
+        var totalPagesFromApi = (int)Math.Ceiling((double)Model.Total / Model.PageSize);
+        var maxAllowedPages = 3;
+        var totalPages = Math.Min(totalPagesFromApi, maxAllowedPages);
+
+        var currentPage = Model.Page;
+        var maxPagesToShow = 5;
+        var startPage = Math.Max(1, currentPage - (maxPagesToShow / 2));
+        var endPage = Math.Min(totalPages, startPage + maxPagesToShow - 1);
+
+        if (endPage - startPage + 1 < maxPagesToShow)
+        {
+            startPage = Math.Max(1, endPage - maxPagesToShow + 1);
+        }
+
+        <nav aria-label="Kitap Arama Sayfaları" class="mt-4 d-flex justify-content-center">
+            <ul class="pagination">
+
+                <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-q="@Context.Request.Query["q"]"
+                        asp-route-genres="@Context.Request.Query["genres"]" asp-route-lang="@Context.Request.Query["lang"]"
+                        asp-route-page="@(currentPage - 1)">Önceki</a>
+                </li>
+
+                @for (var i = startPage; i <= endPage; i++)
+                {
+                    <li class="page-item @(i == currentPage ? "active" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-q="@Context.Request.Query["q"]"
+                            asp-route-genres="@Context.Request.Query["genres"]" asp-route-lang="@Context.Request.Query["lang"]"
+                            asp-route-page="@i">@i</a>
+                    </li>
+                }
+
+                <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-q="@Context.Request.Query["q"]"
+                        asp-route-genres="@Context.Request.Query["genres"]" asp-route-lang="@Context.Request.Query["lang"]"
+                        asp-route-page="@(currentPage + 1)">Sonraki</a>
+                </li>
+
+            </ul>
+        </nav>
+    }
+}
